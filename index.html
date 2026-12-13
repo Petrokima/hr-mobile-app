@@ -86,7 +86,11 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 /* bottom sheet */
 .sheet{position:fixed;inset:0;background:rgba(10,15,30,.45);z-index:50;display:none;align-items:flex-end}
 .sheet.on{display:flex}
-.sheet-box{background:var(--card);width:100%;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));animation:up .2s ease}
+.sheet-box{background:var(--card);width:100%;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:0 18px calc(22px + env(safe-area-inset-bottom,0px));animation:up .2s ease;transition:transform .15s}
+.sheet-top{position:sticky;top:0;z-index:3;background:var(--card);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 -18px 8px;padding:6px 8px 4px;border-bottom:1px solid var(--line);touch-action:none}
+.sheet-top .grab{margin:0}
+.sheet-back{justify-self:start;background:none;border:0;color:var(--brand);font:inherit;font-size:16px;font-weight:700;padding:10px 10px;min-height:44px;display:flex;align-items:center;gap:4px;cursor:pointer}
+.sheet-back span{font-size:24px;line-height:1}
 @keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
 .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 14px}
 .sheet h2{font-size:18px;font-weight:800;margin-bottom:14px}
@@ -193,8 +197,8 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 <div id="react-toast" style="display:contents"></div>   <!-- the message strip (#toast) is React: react/src/phone/shell -->
 <div id="boot" class="loading"><div class="spin"></div></div>
 
-<script src="app.js?v=pk-mobile-v127"></script>
+<script src="app.js?v=pk-mobile-v128"></script>
 <!-- the screens moved to React (react/src/phone, built into react.js) — always right after app.js -->
-<script src="react.js?v=pk-mobile-v127"></script>
+<script src="react.js?v=pk-mobile-v128"></script>
 </body>
 </html>
