@@ -106,7 +106,7 @@ const T = {
   changePass:'Change password',passChanged:'Password changed ✓',install:'Install the app',installAndroid:'Add Petrokima to your home screen for one-tap access.',installBtn:'Install',
   installIos:'On iPhone: tap the Share button, then “Add to Home Screen”.',
   androidUseApp:'On Android phones, Petrokima works only in the Petrokima app — not in the internet browser.\n\nInstall the app from Google Play, then sign in there with your employee code and password.',
-  playRequired:'Please use the Petrokima app from Google Play.\n\nOpen Google Play, search for "Petrokima" and tap Update — do NOT uninstall this app first: your phone stays registered to you.\n\nIf Google Play shows Open instead of Update, uninstall this app, install Petrokima from Google Play and sign in again — this same phone is recognised automatically.',
+  playRequired:'Please use the Petrokima app from Google Play.\n\nOpen Google Play, search for "Petrokima" and tap Update — do NOT uninstall this app first: your phone stays registered to you.\n\nIf Google Play shows Open instead of Update, uninstall this app, install Petrokima from Google Play and sign in again — this same phone is recognised automatically.\n\nA Huawei phone without Google Play: ask HR to allow your phone, then install the app from download.petrokima-hr.com/huawei.',
   phoneRelinked:'This phone was recognised — the app is registered to you again.',
   androidGetApp:'Get the Petrokima app on Google Play',configMissing:'The app is not configured yet. The administrator must add the Supabase key.',
   st:{Pending:'Pending',Approved:'Approved',Rejected:'Rejected',Cancelled:'Cancelled','In progress':'In progress',Completed:'Completed','Waiting for manager':'Waiting for your manager','Waiting for HR':'Manager approved — waiting for HR'},
@@ -219,7 +219,7 @@ const T = {
   changePass:'تغيير كلمة المرور',passChanged:'تم تغيير كلمة المرور ✓',install:'تثبيت التطبيق',installAndroid:'أضف تطبيق بتروكيما إلى الشاشة الرئيسية لفتحه بضغطة واحدة.',installBtn:'تثبيت',
   installIos:'على الآيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».',
   androidUseApp:'على هواتف أندرويد يعمل نظام بتروكيما من خلال تطبيق بتروكيما فقط — وليس من متصفح الإنترنت.\n\nثبّت التطبيق من Google Play، ثم سجّل الدخول فيه بكود الموظف وكلمة المرور.',
-  playRequired:'من فضلك استخدم تطبيق بتروكيما من Google Play.\n\nافتح Google Play وابحث عن "Petrokima" واضغط تحديث — لا تحذف هذا التطبيق أولاً: يبقى هاتفك مسجلاً باسمك.\n\nإذا ظهر في Google Play زر فتح بدلاً من تحديث، احذف هذا التطبيق وثبّت بتروكيما من Google Play وسجّل الدخول مرة أخرى — سيتعرّف النظام على هاتفك نفسه تلقائياً.',
+  playRequired:'من فضلك استخدم تطبيق بتروكيما من Google Play.\n\nافتح Google Play وابحث عن "Petrokima" واضغط تحديث — لا تحذف هذا التطبيق أولاً: يبقى هاتفك مسجلاً باسمك.\n\nإذا ظهر في Google Play زر فتح بدلاً من تحديث، احذف هذا التطبيق وثبّت بتروكيما من Google Play وسجّل الدخول مرة أخرى — سيتعرّف النظام على هاتفك نفسه تلقائياً.\n\nهاتف هواوي بدون Google Play: اطلب من الموارد البشرية السماح لهاتفك، ثم ثبّت التطبيق من download.petrokima-hr.com/huawei.',
   phoneRelinked:'تم التعرف على هذا الهاتف — التطبيق مسجّل باسمك مرة أخرى.',
   androidGetApp:'تحميل تطبيق بتروكيما من Google Play',configMissing:'التطبيق غير مُعدّ بعد. يجب على المسؤول إضافة مفتاح Supabase.',
   st:{Pending:'قيد المراجعة',Approved:'مقبول',Rejected:'مرفوض',Cancelled:'ملغي','In progress':'جارٍ التنفيذ',Completed:'تم','Waiting for manager':'في انتظار مديرك المباشر','Waiting for HR':'وافق المدير — في انتظار الموارد البشرية'},
@@ -481,7 +481,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v135';
+const PKM_BUILD = 'pk-mobile-v136';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
