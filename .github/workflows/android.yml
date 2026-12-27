@@ -74,7 +74,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           APP_BUILD: ${{ github.run_number }}
           APK_REPO: ${{ matrix.variant == 'download' && github.repository || '' }}
-          APK_DOWNLOAD: ${{ matrix.variant == 'download' && vars.DOWNLOAD_DOMAIN && format('https://{0}/Petrokima.apk', vars.DOWNLOAD_DOMAIN) || '' }}
+          APK_DOWNLOAD: ${{ matrix.variant == 'download' && vars.DOWNLOAD_DOMAIN && format('https://{0}/huawei/Petrokima.apk', vars.DOWNLOAD_DOMAIN) || '' }}   # 27 Dec 2026: the Huawei page (phones without Google Play)
           ANDROID_STRICT_CSP: ${{ startsWith(github.ref, 'refs/heads/test/') && '1' || '' }}
         run: node scripts/prepare-web.js
 
@@ -285,7 +285,7 @@ jobs:
 
       # 5 Dec 2026 (Mohammed: Google Play only): the page shows only the Google Play button — no download, no version number. The APK file
       # that is ALREADY on the site stays where it is, unlinked and never replaced: older download apps' own "new version" banner still
-      # opens that address (a missing file would show an error page). New download builds are compiled and tested only, never published.
+      # opens that address (a missing file would show an error page). 27 Dec 2026: new download builds go ONLY to the Huawei page (below).
       - name: Build the download page
         if: matrix.variant == 'download' && github.ref == 'refs/heads/main'
         run: |
@@ -297,6 +297,14 @@ jobs:
           if [ -z "$PAGE" ]; then echo "::error::download-page.html is missing from the repository"; exit 1; fi
           sed -e "s#__APP_URL__#${APP_URL:-https://petrokima.github.io/hr/}#g" -e "s#__VERSION__#1.0.${{ github.run_number }}#g" "$PAGE" > site/index.html
           cp web/icon-192.png site/icon-192.png 2>/dev/null || true
+          # 27 Dec 2026 (file 262): phones WITHOUT Google Play (Huawei) — a private page with THIS build, never linked from the main page.
+          # Only employees HR lists on 📍 Location checks → 📲 may use it once "Google Play app only" is on. Its "new version" banner reads this page.
+          HPAGE=$(ls huawei-page.html download/huawei-page.html 2>/dev/null | head -1)
+          if [ -z "$HPAGE" ]; then echo "::error::huawei-page.html is missing from the repository"; exit 1; fi
+          mkdir -p site/huawei
+          cp Petrokima.apk site/huawei/Petrokima.apk
+          sed -e "s#__VERSION__#1.0.${{ github.run_number }}#g" "$HPAGE" > site/huawei/index.html
+          echo "::notice::Huawei page: 1.0.${{ github.run_number }} published at /huawei/ (unlinked from the main page)"
           if [ -n "${DOWNLOAD_DOMAIN}" ]; then echo "${DOWNLOAD_DOMAIN}" > site/CNAME; fi
         env:
           APP_URL: ${{ vars.APP_URL }}
