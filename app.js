@@ -107,6 +107,9 @@ const T = {
   installIos:'On iPhone: tap the Share button, then “Add to Home Screen”.',
   androidUseApp:'On Android phones, Petrokima works only in the Petrokima app — not in the internet browser.\n\nInstall the app from Google Play, then sign in there with your employee code and password.',
   playRequired:'Please use the Petrokima app from Google Play.\n\nOpen Google Play, search for "Petrokima" and tap Update — do NOT uninstall this app first: your phone stays registered to you.\n\nIf Google Play shows Open instead of Update, uninstall this app, install Petrokima from Google Play and sign in again — this same phone is recognised automatically.\n\nA Huawei phone without Google Play: ask HR to allow your phone, then install the app from download.petrokima-hr.com/huawei.',
+  halfDay:'Half day (0.5)',
+  halfDayNote:'Half a day (0.5). The rest of the day is a normal working day — late arrival and early leave count as usual.',
+  halfDayType:'Only Annual and Unpaid leave can be taken as a half day.',
   twoStepTitle:'Keep this phone signed in',
   twoStepText:'You use two-step sign-in on the computer. Type the 6-digit code from your authenticator app here once — then typing the code on the computer will no longer sign this phone out.',
   twoStepCode:'6-digit code from your authenticator app',
@@ -231,6 +234,9 @@ const T = {
   installIos:'على الآيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».',
   androidUseApp:'على هواتف أندرويد يعمل نظام بتروكيما من خلال تطبيق بتروكيما فقط — وليس من متصفح الإنترنت.\n\nثبّت التطبيق من Google Play، ثم سجّل الدخول فيه بكود الموظف وكلمة المرور.',
   playRequired:'من فضلك استخدم تطبيق بتروكيما من Google Play.\n\nافتح Google Play وابحث عن "Petrokima" واضغط تحديث — لا تحذف هذا التطبيق أولاً: يبقى هاتفك مسجلاً باسمك.\n\nإذا ظهر في Google Play زر فتح بدلاً من تحديث، احذف هذا التطبيق وثبّت بتروكيما من Google Play وسجّل الدخول مرة أخرى — سيتعرّف النظام على هاتفك نفسه تلقائياً.\n\nهاتف هواوي بدون Google Play: اطلب من الموارد البشرية السماح لهاتفك، ثم ثبّت التطبيق من download.petrokima-hr.com/huawei.',
+  halfDay:'نصف يوم (0.5)',
+  halfDayNote:'نصف يوم (0.5). باقي اليوم يوم عمل عادي — يُحتسب التأخير والانصراف المبكر كالمعتاد.',
+  halfDayType:'يمكن أخذ الإجازة الاعتيادية والإجازة بدون أجر فقط كنصف يوم.',
   twoStepTitle:'ابقَ مسجلاً على هذا الهاتف',
   twoStepText:'أنت تستخدم التحقق بخطوتين على الكمبيوتر. اكتب هنا مرة واحدة الرمز المكوّن من 6 أرقام من تطبيق المصادقة — وبعدها لن يؤدي إدخال الرمز على الكمبيوتر إلى خروجك من هذا الهاتف.',
   twoStepCode:'الرمز المكوّن من 6 أرقام من تطبيق المصادقة',
@@ -505,7 +511,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v138';
+const PKM_BUILD = 'pk-mobile-v139';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
