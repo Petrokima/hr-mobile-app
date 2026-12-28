@@ -22,8 +22,10 @@ let p = fs.readFileSync(plistPath, 'utf8');
 const add = (key, xml) => { if (!p.includes(`<key>${key}</key>`)) p = p.replace(/<dict>/, `<dict>\n\t<key>${key}</key>\n\t${xml}`); };
 add('NSLocationWhenInUseUsageDescription', '<string>Petrokima records your location when you check in or out at work. يسجّل تطبيق بتروكيما موقعك عند تسجيل الحضور والانصراف.</string>');
 add('ITSAppUsesNonExemptEncryption', '<false/>');
+add('NSFaceIDUsageDescription', '<string>Petrokima uses Face ID to open your payslips, if you turn it on. يستخدم تطبيق بتروكيما بصمة الوجه لفتح كشوف الراتب إذا فعّلتها.</string>');
 p = p.replace(/<key>CFBundleDisplayName<\/key>\s*<string>[^<]*<\/string>/, '<key>CFBundleDisplayName</key>\n\t<string>Petrokima</string>');
 must(p.includes('NSLocationWhenInUseUsageDescription'), 'could not add the location message to Info.plist');
+must(p.includes('NSFaceIDUsageDescription'), 'could not add the Face ID message to Info.plist');
 must(!/NSLocationAlways|<string>location<\/string>/.test(p), 'the iPhone app must never ask for "Always" location or run location in the background');
 fs.writeFileSync(plistPath, p);
 
@@ -262,6 +264,121 @@ public class SecureStorePlugin: CAPPlugin, CAPBridgedPlugin {
        'could not add SecureStore to AppDelegate.swift');
   fs.writeFileSync(adPath, a);
 }
+// ── PayKey (28 Dec 2026, file 268 — payslips by Face ID / Touch ID, "like a banking app"): an EC P-256 key made inside the iPhone's
+//    Secure Enclave (it never leaves the chip, is not in any backup and does not move to another iPhone) that signs only after Face ID /
+//    Touch ID of the faces / fingers enrolled NOW (.biometryCurrentSet: adding a face or finger makes the key unusable — never the passcode).
+//    Same names and answers as the Android plugin; the public key is handed over in the standard SubjectPublicKeyInfo form.
+a = fs.readFileSync(adPath, 'utf8');
+if (!a.includes('PayKeyPlugin')) {
+  a = a.replace(/import Capacitor\n/, 'import Capacitor\nimport LocalAuthentication\n');
+  a = a.replace('        bridge?.registerPluginInstance(SecureStorePlugin())\n',
+                '        bridge?.registerPluginInstance(SecureStorePlugin())\n        bridge?.registerPluginInstance(PayKeyPlugin())\n');
+  a = a.trimEnd() + `
+
+@objc(PayKeyPlugin)
+public class PayKeyPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "PayKeyPlugin"
+    public let jsName = "PayKey"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "create", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sign", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise)
+    ]
+    // DER start of an EC P-256 SubjectPublicKeyInfo; the 65 bytes 04 || X || Y follow
+    private static let spkiHead = Data([0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00])
+
+    private func tagOf(_ call: CAPPluginCall) -> Data? {
+        guard let n = call.getString("name"), n.range(of: "^[A-Za-z0-9_]{1,40}$", options: .regularExpression) != nil else { return nil }
+        return ("com.petrokima.hr.pay." + n).data(using: .utf8)
+    }
+
+    private func find(_ tag: Data, _ ctx: LAContext?) -> SecKey? {
+        var q: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag,
+                                kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecReturnRef as String: true]
+        if let c = ctx { q[kSecUseAuthenticationContext as String] = c }
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let o = out, CFGetTypeID(o) == SecKeyGetTypeID() else { return nil }
+        return (o as! SecKey)
+    }
+
+    private func delete(_ tag: Data) {
+        SecItemDelete([kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag] as CFDictionary)
+    }
+
+    private func biometric() -> (ok: Bool, reason: String) {
+        var err: NSError?
+        if LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) { return (true, "ok") }
+        let c = LAError.Code(rawValue: err?.code ?? 0)
+        if c == .biometryNotEnrolled { return (false, "none_enrolled") }
+        if c == .biometryNotAvailable { return (false, "no_hardware") }
+        return (false, "unavailable")
+    }
+
+    @objc func available(_ call: CAPPluginCall) {
+        let b = biometric()
+        var has = false
+        if let t = tagOf(call) { has = find(t, nil) != nil }
+        call.resolve(["available": b.ok, "reason": b.reason, "hasKey": has])
+    }
+
+    @objc func create(_ call: CAPPluginCall) {
+        guard let tag = tagOf(call) else { call.reject("bad name", "FAILED"); return }
+        if !biometric().ok { call.reject("no Face ID / Touch ID set up on this iPhone", "NO_BIOMETRIC"); return }
+        delete(tag)
+        guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else {
+            call.reject("key not made", "FAILED"); return
+        }
+        let attrs: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256,
+                                    kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
+                                    kSecPrivateKeyAttrs as String: [kSecAttrIsPermanent as String: true, kSecAttrApplicationTag as String: tag,
+                                                                    kSecAttrAccessControl as String: access]]
+        var err: Unmanaged<CFError>?
+        guard let key = SecKeyCreateRandomKey(attrs as CFDictionary, &err), let pub = SecKeyCopyPublicKey(key),
+              let raw = SecKeyCopyExternalRepresentation(pub, nil) as Data?, raw.count == 65 else {
+            call.reject("key not made", "FAILED"); return
+        }
+        call.resolve(["publicKey": (PayKeyPlugin.spkiHead + raw).base64EncodedString()])
+    }
+
+    @objc func sign(_ call: CAPPluginCall) {
+        guard let tag = tagOf(call), let msg = call.getString("message"), msg.count >= 10, msg.count <= 300, let data = msg.data(using: .utf8) else {
+            call.reject("bad name or message", "FAILED"); return
+        }
+        if find(tag, nil) == nil { call.reject("no key on this iPhone", "NO_KEY"); return }
+        let ctx = LAContext()
+        ctx.localizedFallbackTitle = ""
+        ctx.localizedCancelTitle = call.getString("cancel") ?? "Cancel"
+        let reason = call.getString("title") ?? "Payslips"
+        ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { ok, e in
+            if !ok {
+                let c = LAError.Code(rawValue: (e as NSError?)?.code ?? 0)
+                if c == .userCancel || c == .appCancel || c == .systemCancel || c == .userFallback { call.reject("cancelled", "CANCELLED") }
+                else if c == .biometryLockout { call.reject("locked", "LOCKED") }
+                else if c == .biometryNotEnrolled || c == .biometryNotAvailable { call.reject("no Face ID / Touch ID", "NO_BIOMETRIC") }
+                else { call.reject("not checked", "FAILED") }
+                return
+            }
+            var err: Unmanaged<CFError>?
+            guard let key = self.find(tag, ctx), let s = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, data as CFData, &err) as Data? else {
+                self.delete(tag)
+                call.reject("the faces / fingers on this iPhone changed", "KEY_CHANGED"); return
+            }
+            call.resolve(["signature": s.base64EncodedString()])
+        }
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        guard let tag = tagOf(call) else { call.reject("bad name", "FAILED"); return }
+        delete(tag)
+        call.resolve()
+    }
+}
+`;
+  must(a.includes('registerPluginInstance(PayKeyPlugin())') && a.includes('jsName = "PayKey"') && a.includes('.biometryCurrentSet') && a.includes('import LocalAuthentication'),
+       'could not add PayKey to AppDelegate.swift');
+  fs.writeFileSync(adPath, a);
+}
 const sbPath = path.join(appDir, 'Base.lproj', 'Main.storyboard');
 let sb = fs.readFileSync(sbPath, 'utf8');
 if (!sb.includes('customClass="MainViewController"')) {
@@ -269,4 +386,4 @@ if (!sb.includes('customClass="MainViewController"')) {
   must(sb.includes('customClass="MainViewController" customModule="App" customModuleProvider="target"'), 'could not point Main.storyboard to MainViewController');
   fs.writeFileSync(sbPath, sb);
 }
-console.log('✔ iPhone project patched — location message, app name, export compliance, privacy manifest, push notifications, LocationGuard, SecureStore, iOS 16');
+console.log('✔ iPhone project patched — location message, app name, export compliance, privacy manifest, push notifications, LocationGuard, SecureStore, PayKey (Face ID payslips), iOS 16');

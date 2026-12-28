@@ -139,6 +139,7 @@ if (fs.existsSync(mainJava)) {
         registerPlugin(SecureStorePlugin.class);
         registerPlugin(IntegrityPlugin.class);
         registerPlugin(NetFetchPlugin.class);
+        registerPlugin(PayKeyPlugin.class);
         super.onCreate(savedInstanceState);
         // Back button / back gesture: the app goes back one step (closes the open window, previous tab, Home).
         // Only when there is nothing left to go back to does the app move to the background (it is not closed).
@@ -153,7 +154,7 @@ if (fs.existsSync(mainJava)) {
         });
     }
 }`);
-    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin') || !a.includes('IntegrityPlugin') || !a.includes('NetFetchPlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore / Integrity / NetFetch in MainActivity.java');
+    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin') || !a.includes('IntegrityPlugin') || !a.includes('NetFetchPlugin') || !a.includes('PayKeyPlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore / Integrity / NetFetch / PayKey in MainActivity.java');
     fs.writeFileSync(mainJava, a);
   }
 } else {
@@ -412,6 +413,173 @@ public class SecureStorePlugin extends Plugin {
         String k = keyOf(call);
         if (k == null) { call.reject("bad key"); return; }
         SecureBox.remove(getContext(), SecureBox.PREFS, k);
+        call.resolve();
+    }
+}
+`);
+
+// ── PayKey (28 Dec 2026, file 268 — payslips by fingerprint / face, "like a banking app"): an EC P-256 key made INSIDE the Android Keystore
+//    (it cannot be read out, copied, backed up or moved to another phone) that can sign ONLY after a strong biometric check (fingerprint /
+//    face of class "strong"; never the phone's PIN). Adding a new fingerprint to the phone makes Android destroy the key (the app then asks
+//    for the password and offers to set it up again). The server sends a one-time message, the phone signs it here after the fingerprint,
+//    and the server checks the signature with the public key it was given when the employee turned it on (right after his password).
+//    Both builds (Google Play and download) have it. Same names and answers as the iPhone plugin.
+const BIOMETRIC = 'androidx.biometric:biometric:1.1.0';
+{
+  let gb = fs.readFileSync(gradlePath, 'utf8');
+  if (!gb.includes(BIOMETRIC)) {
+    gb = gb.replace(/\ndependencies \{/, `\ndependencies {\n    implementation "${BIOMETRIC}"`);
+    if (!gb.includes(BIOMETRIC)) throw new Error('Could not add androidx.biometric to build.gradle');
+    fs.writeFileSync(gradlePath, gb);
+  }
+}
+fs.writeFileSync(path.join(javaDir, 'PayKeyPlugin.java'), `package com.petrokima.hr;
+
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
+
+// available() → {available, reason, hasKey} · create({name}) → {publicKey} (base64 SubjectPublicKeyInfo) · sign({name, message, title,
+// subtitle, cancel}) → {signature} (base64 DER) after the fingerprint / face · remove({name}). Refusals: NO_BIOMETRIC, NO_KEY, KEY_CHANGED
+// (the phone's fingerprints changed — the key is gone), CANCELLED, LOCKED (too many tries), FAILED.
+@CapacitorPlugin(name = "PayKey")
+public class PayKeyPlugin extends Plugin {
+    private static final String PREFIX = "petrokima_pay_";
+
+    private static String aliasOf(PluginCall call) {
+        String n = call.getString("name", "");
+        return n != null && n.matches("^[A-Za-z0-9_]{1,40}$") ? PREFIX + n : null;
+    }
+
+    private static KeyStore store() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        return ks;
+    }
+
+    private int strong() {
+        return BiometricManager.from(getContext()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+    }
+
+    @PluginMethod
+    public void available(PluginCall call) {
+        JSObject r = new JSObject();
+        int s = strong();
+        r.put("available", s == BiometricManager.BIOMETRIC_SUCCESS);
+        r.put("reason", s == BiometricManager.BIOMETRIC_SUCCESS ? "ok"
+            : s == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ? "none_enrolled"
+            : s == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE || s == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE ? "no_hardware" : "unavailable");
+        String a = aliasOf(call);
+        boolean has = false;
+        try { has = a != null && store().containsAlias(a); } catch (Exception e) { has = false; }
+        r.put("hasKey", has);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void create(PluginCall call) {
+        String a = aliasOf(call);
+        if (a == null) { call.reject("bad name", "FAILED"); return; }
+        if (strong() != BiometricManager.BIOMETRIC_SUCCESS) { call.reject("no fingerprint / face set up on this phone", "NO_BIOMETRIC"); return; }
+        try {
+            KeyStore ks = store();
+            if (ks.containsAlias(a)) ks.deleteEntry(a);
+            KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(a, KeyProperties.PURPOSE_SIGN)
+                .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setUserAuthenticationRequired(true)
+                .setInvalidatedByBiometricEnrollment(true);
+            if (android.os.Build.VERSION.SDK_INT >= 30) b.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+            KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+            g.initialize(b.build());
+            byte[] pub = g.generateKeyPair().getPublic().getEncoded();
+            JSObject r = new JSObject();
+            r.put("publicKey", Base64.encodeToString(pub, Base64.NO_WRAP));
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("key not made: " + e.getClass().getSimpleName(), "FAILED");
+        }
+    }
+
+    @PluginMethod
+    public void sign(PluginCall call) {
+        String a = aliasOf(call);
+        String msg = call.getString("message");
+        if (a == null || msg == null || msg.length() < 10 || msg.length() > 300) { call.reject("bad name or message", "FAILED"); return; }
+        final Signature sig;
+        try {
+            KeyStore ks = store();
+            if (!ks.containsAlias(a)) { call.reject("no key on this phone", "NO_KEY"); return; }
+            sig = Signature.getInstance("SHA256withECDSA");
+            sig.initSign((PrivateKey) ks.getKey(a, null));
+        } catch (KeyPermanentlyInvalidatedException e) {
+            try { store().deleteEntry(a); } catch (Exception ignored) { }
+            call.reject("the fingerprints on this phone changed", "KEY_CHANGED");
+            return;
+        } catch (Exception e) {
+            call.reject("key not usable: " + e.getClass().getSimpleName(), "FAILED");
+            return;
+        }
+        if (!(getActivity() instanceof FragmentActivity)) { call.reject("no screen", "FAILED"); return; }
+        final FragmentActivity act = (FragmentActivity) getActivity();
+        final byte[] data = msg.getBytes(StandardCharsets.UTF_8);
+        act.runOnUiThread(() -> {
+            BiometricPrompt p = new BiometricPrompt(act, ContextCompat.getMainExecutor(act), new BiometricPrompt.AuthenticationCallback() {
+                @Override
+                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    try {
+                        BiometricPrompt.CryptoObject co = result.getCryptoObject();
+                        Signature s = co != null ? co.getSignature() : null;
+                        if (s == null) { call.reject("no signature", "FAILED"); return; }
+                        s.update(data);
+                        JSObject r = new JSObject();
+                        r.put("signature", Base64.encodeToString(s.sign(), Base64.NO_WRAP));
+                        call.resolve(r);
+                    } catch (Exception e) {
+                        call.reject("not signed: " + e.getClass().getSimpleName(), "FAILED");
+                    }
+                }
+                @Override
+                public void onAuthenticationError(int code, CharSequence text) {
+                    if (code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_NEGATIVE_BUTTON || code == BiometricPrompt.ERROR_CANCELED)
+                        call.reject("cancelled", "CANCELLED");
+                    else if (code == BiometricPrompt.ERROR_LOCKOUT || code == BiometricPrompt.ERROR_LOCKOUT_PERMANENT)
+                        call.reject(String.valueOf(text), "LOCKED");
+                    else call.reject(String.valueOf(text), "FAILED");
+                }
+            });
+            BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(call.getString("title", "Payslips"))
+                .setSubtitle(call.getString("subtitle", ""))
+                .setNegativeButtonText(call.getString("cancel", "Cancel"))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setConfirmationRequired(false)
+                .build();
+            p.authenticate(info, new BiometricPrompt.CryptoObject(sig));
+        });
+    }
+
+    @PluginMethod
+    public void remove(PluginCall call) {
+        String a = aliasOf(call);
+        if (a == null) { call.reject("bad name", "FAILED"); return; }
+        try { KeyStore ks = store(); if (ks.containsAlias(a)) ks.deleteEntry(a); } catch (Exception ignored) { }
         call.resolve();
     }
 }
