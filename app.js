@@ -110,6 +110,11 @@ const T = {
   halfDay:'Half day (0.5)',
   halfDayNote:'Half a day (0.5). The rest of the day is a normal working day — late arrival and early leave count as usual.',
   halfDayType:'Only Annual and Unpaid leave can be taken as a half day.',
+  lvForm:'📎 Scanned vacation form (optional)',lvFormChoose:'Choose a photo or file',lvFormOther:'Choose another',lvFormAttach:'📎 Attach form',
+  lvFormHint:'PDF, JPG or PNG, up to 10 MB — kept in the company Google Drive.',lvFormBad:'Only PDF, JPG or PNG files up to 10 MB can be attached.',
+  lvFormSent:'📎 Form attached',lvFormFail:'The vacation was sent, but the form was not attached: {e} — open My requests and attach it again.',
+  lvFormErr:'The form was not attached: {e}',lvFormSending:'Sending the form…',lvFormOpen:'Open',lvFormHide:'Hide',
+  lvFormPdf:'PDF forms open on the computer: hr.petrokima-hr.com → 🙋 Me → My requests.',
   twoStepTitle:'Keep this phone signed in',
   twoStepText:'You use two-step sign-in on the computer. Type the 6-digit code from your authenticator app here once — then typing the code on the computer will no longer sign this phone out.',
   twoStepCode:'6-digit code from your authenticator app',
@@ -237,6 +242,11 @@ const T = {
   halfDay:'نصف يوم (0.5)',
   halfDayNote:'نصف يوم (0.5). باقي اليوم يوم عمل عادي — يُحتسب التأخير والانصراف المبكر كالمعتاد.',
   halfDayType:'يمكن أخذ الإجازة الاعتيادية والإجازة بدون أجر فقط كنصف يوم.',
+  lvForm:'📎 نموذج الإجازة الممسوح (اختياري)',lvFormChoose:'اختر صورة أو ملفاً',lvFormOther:'اختر غيره',lvFormAttach:'📎 إرفاق النموذج',
+  lvFormHint:'PDF أو JPG أو PNG حتى 10 ميجابايت — يُحفظ في Google Drive الخاص بالشركة.',lvFormBad:'يمكن إرفاق ملفات PDF أو JPG أو PNG فقط حتى 10 ميجابايت.',
+  lvFormSent:'📎 تم إرفاق النموذج',lvFormFail:'تم إرسال الإجازة لكن لم يُرفق النموذج: {e} — افتح طلباتي وأرفقه مرة أخرى.',
+  lvFormErr:'لم يُرفق النموذج: {e}',lvFormSending:'جارٍ إرسال النموذج…',lvFormOpen:'فتح',lvFormHide:'إخفاء',
+  lvFormPdf:'نماذج PDF تُفتح على الكمبيوتر: hr.petrokima-hr.com ← 🙋 أنا ← طلباتي.',
   twoStepTitle:'ابقَ مسجلاً على هذا الهاتف',
   twoStepText:'أنت تستخدم التحقق بخطوتين على الكمبيوتر. اكتب هنا مرة واحدة الرمز المكوّن من 6 أرقام من تطبيق المصادقة — وبعدها لن يؤدي إدخال الرمز على الكمبيوتر إلى خروجك من هذا الهاتف.',
   twoStepCode:'الرمز المكوّن من 6 أرقام من تطبيق المصادقة',
@@ -511,7 +521,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v140';
+const PKM_BUILD = 'pk-mobile-v141';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
