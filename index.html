@@ -52,6 +52,15 @@ h1{font-size:22px;font-weight:800;text-align:center}
 main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .view{display:none}.view.on{display:block}
 .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+/* iPhone (iOS 26 WebKit bug 297779 / 301857, Mohammed's screenshot 29 Dec 2026): after the keyboard closes or the app comes back
+   from another app, iOS can leave the page's viewport shifted, so a bar fixed to bottom:0 floats mid-screen. On iPhone (html.ios-shell,
+   set by app.js) the main screen never scrolls the page: the content scrolls inside <main> and the tab bar is a normal part of the page.
+   Every rule needs :has(), so an older iPhone without it keeps the old layout exactly. */
+html.ios-shell body:has(> #scr-main.on){height:100%;overflow:hidden;display:flex;flex-direction:column}
+html.ios-shell body:has(> #scr-main.on) > #scr-main.on{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+html.ios-shell body:has(> #scr-main.on) > #scr-main.on > .top{position:static;flex:0 0 auto}
+html.ios-shell body:has(> #scr-main.on) > #scr-main.on > main{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:16px}
+html.ios-shell body:has(> #scr-main.on) > #scr-main.on > .tabbar{position:static;flex:0 0 auto}
 .tab{flex:1;background:none;color:var(--muted);font-size:11.5px;font-weight:700;padding:6px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .tab .ic{font-size:21px;line-height:1.1}
 .tab.on{color:var(--brand);background:#eef3ff}
@@ -198,8 +207,8 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 <div id="react-toast" style="display:contents"></div>   <!-- the message strip (#toast) is React: react/src/phone/shell -->
 <div id="boot" class="loading"><div class="spin"></div></div>
 
-<script src="app.js?v=pk-mobile-v145"></script>
+<script src="app.js?v=pk-mobile-v146"></script>
 <!-- the screens moved to React (react/src/phone, built into react.js) — always right after app.js -->
-<script src="react.js?v=pk-mobile-v145"></script>
+<script src="react.js?v=pk-mobile-v146"></script>
 </body>
 </html>
