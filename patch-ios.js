@@ -314,13 +314,18 @@ public class PayKeyPlugin: CAPPlugin, CAPBridgedPlugin {
         SecItemDelete([kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag] as CFDictionary)
     }
 
+    // the reason in words the app shows (30 Dec 2026: build 61 showed no Face ID offer and gave no reason)
     private func biometric() -> (ok: Bool, reason: String) {
         var err: NSError?
-        if LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) { return (true, "ok") }
+        let ctx = LAContext()
+        if ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) { return (true, "ok") }
         let c = LAError.Code(rawValue: err?.code ?? 0)
         if c == .biometryNotEnrolled { return (false, "none_enrolled") }
-        if c == .biometryNotAvailable { return (false, "no_hardware") }
-        return (false, "unavailable")
+        if c == .passcodeNotSet { return (false, "no_passcode") }
+        if c == .biometryLockout { return (false, "locked") }
+        // Face ID switched off for this app (Settings → Petrokima → Face ID) also answers "not available", but the phone still has it
+        if c == .biometryNotAvailable { return (false, ctx.biometryType == .none ? "no_hardware" : "not_allowed") }
+        return (false, "unavailable_" + String(err?.code ?? 0))
     }
 
     @objc func available(_ call: CAPPluginCall) {
