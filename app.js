@@ -401,7 +401,7 @@ Object.assign(T.en, { aprMine:'My annual appraisal', aprDeadline:'Deadline', apr
   aprSeeAnswer:'See my manager\'s scores', aprView:'View', aprTeam:'Team appraisals', aprTeamHint:'Rate the appraisals your team sent, and answer an appeal once.',
   aprLate:'Overdue', aprRate:'Rate', aprAnswer:'Answer the appeal', aprNothing:'Nothing waiting for you.',
   aprRateHint:'Give your score on every item — only your scores count.', aprReplyHint:'Answer each appealed item once: keep the score or change it, with a reply.',
-  aprViewHint:'As it was sent.', aprHintBtn:'What this item means', aprSelfMissed:'The employee did not send his part in time — rate it without it.',
+  aprViewHint:'As it was sent.', aprHintBtn:'What this item means', aprScale:'What the scores mean', aprSelfMissed:'The employee did not send his part in time — rate it without it.',
   aprYourScore:'Your score', aprHis:'Employee', aprYours:'You', aprManager:'Manager', aprComment:'Comment (optional)',
   aprCareer:'Career outlook', aprCareerPh:'Explain your choice (optional)', aprStrengths:'Strengths (optional)', aprWeak:'Points to improve (optional)',
   aprFinal:'Final comment (optional)', aprMgrFinal:'Manager\'s final comment',aprEmpPart:'The employee\'s part',aprMyPart:'Your part',aprGoalsV:'Last year\'s goals',aprStrengthsV:'Strengths',aprWeakV:'Points to improve',aprFinalV:'Final comment', aprNextGoals:'Goals for next year', aprAch:'Distinguishing achievements',
@@ -435,7 +435,7 @@ Object.assign(T.ar, { aprMine:'تقييمي السنوي', aprDeadline:'آخر �
   aprSeeAnswer:'عرض درجات مديري', aprView:'عرض', aprTeam:'تقييمات الفريق', aprTeamHint:'قيّم ما أرسله فريقك، ورُدّ على التظلّم مرة واحدة.',
   aprLate:'متأخر', aprRate:'التقييم', aprAnswer:'الرد على التظلّم', aprNothing:'لا يوجد ما ينتظرك.',
   aprRateHint:'ضع درجتك في كل بند — درجاتك وحدها تُحتسب.', aprReplyHint:'رُدّ على كل بند متظلَّم منه مرة واحدة: أبقِ الدرجة أو غيّرها، مع ردّ.',
-  aprViewHint:'كما أُرسل.', aprHintBtn:'ما معنى هذا البند', aprSelfMissed:'لم يُرسل الموظف الجزء الخاص به في الموعد — قيّمه بدونه.',
+  aprViewHint:'كما أُرسل.', aprHintBtn:'ما معنى هذا البند', aprScale:'شرح درجات التقييم', aprSelfMissed:'لم يُرسل الموظف الجزء الخاص به في الموعد — قيّمه بدونه.',
   aprYourScore:'درجتك', aprHis:'الموظف', aprYours:'أنت', aprManager:'المدير', aprComment:'تعليق (اختياري)',
   aprCareer:'التطلّع الوظيفي', aprCareerPh:'اشرح اختيارك (اختياري)', aprStrengths:'نقاط القوة (اختياري)', aprWeak:'نقاط للتحسين (اختياري)',
   aprFinal:'تعليق ختامي (اختياري)', aprMgrFinal:'التعليق الختامي للمدير',aprEmpPart:'جزء الموظف',aprMyPart:'جزؤك',aprGoalsV:'أهداف العام الماضي',aprStrengthsV:'نقاط القوة',aprWeakV:'نقاط للتحسين',aprFinalV:'التعليق الختامي', aprNextGoals:'أهداف العام القادم', aprAch:'إنجازات مميزة',
@@ -526,7 +526,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // iPhone (iOS 26 WebKit bug — a bar fixed to the bottom can float mid-screen after the keyboard closes): the main screen scrolls
 // inside <main> and the tab bar is part of the page (CSS html.ios-shell in index.html). Same test as the sign-in's isIOS.
 try { if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios-shell'); } catch (e) { /* nothing */ }
-const PKM_BUILD = 'pk-mobile-v148';
+const PKM_BUILD = 'pk-mobile-v149';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
