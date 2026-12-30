@@ -23,9 +23,13 @@ const add = (key, xml) => { if (!p.includes(`<key>${key}</key>`)) p = p.replace(
 add('NSLocationWhenInUseUsageDescription', '<string>Petrokima records your location when you check in or out at work. يسجّل تطبيق بتروكيما موقعك عند تسجيل الحضور والانصراف.</string>');
 add('ITSAppUsesNonExemptEncryption', '<false/>');
 add('NSFaceIDUsageDescription', '<string>Petrokima uses Face ID to open your payslips, if you turn it on. يستخدم تطبيق بتروكيما بصمة الوجه لفتح كشوف الراتب إذا فعّلتها.</string>');
+// a scanned vacation form can be photographed (the page's file picker offers "Take Photo"): without these messages iPhone closes the app
+add('NSCameraUsageDescription', '<string>Petrokima uses the camera only when you take a photo of a document to attach, such as a vacation form. يستخدم تطبيق بتروكيما الكاميرا فقط عند تصوير مستند لإرفاقه، مثل نموذج الإجازة.</string>');
+add('NSPhotoLibraryUsageDescription', '<string>Petrokima opens your photos only when you choose one to attach, such as a vacation form. يفتح تطبيق بتروكيما صورك فقط عند اختيار صورة لإرفاقها، مثل نموذج الإجازة.</string>');
 p = p.replace(/<key>CFBundleDisplayName<\/key>\s*<string>[^<]*<\/string>/, '<key>CFBundleDisplayName</key>\n\t<string>Petrokima</string>');
 must(p.includes('NSLocationWhenInUseUsageDescription'), 'could not add the location message to Info.plist');
 must(p.includes('NSFaceIDUsageDescription'), 'could not add the Face ID message to Info.plist');
+must(p.includes('NSCameraUsageDescription') && p.includes('NSPhotoLibraryUsageDescription'), 'could not add the camera / photo messages to Info.plist');
 must(!/NSLocationAlways|<string>location<\/string>/.test(p), 'the iPhone app must never ask for "Always" location or run location in the background');
 fs.writeFileSync(plistPath, p);
 
@@ -97,6 +101,10 @@ if (!x.includes('CODE_SIGN_ENTITLEMENTS')) {
 }
 x = x.replace(/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/g, 'IPHONEOS_DEPLOYMENT_TARGET = 16.0;');
 must(/IPHONEOS_DEPLOYMENT_TARGET = 16\.0;/.test(x) && !/IPHONEOS_DEPLOYMENT_TARGET = (?!16\.0;)/.test(x), 'could not set the oldest iPhone system to iOS 16');
+// iPhone only (30 Dec 2026): staff use phones — an iPad-capable app makes App Store Connect ask for iPad pictures and Apple review it on an
+// iPad. An iPhone-only app still installs on an iPad (shown as a phone app).
+x = x.replace(/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/g, 'TARGETED_DEVICE_FAMILY = 1;');
+must(/TARGETED_DEVICE_FAMILY = 1;/.test(x) && !/TARGETED_DEVICE_FAMILY = (?!1;)/.test(x), 'could not make the app iPhone-only');
 fs.writeFileSync(pbxPath, x);
 
 // ── push: AppDelegate hands the Apple notification address to the Capacitor push plugin ──
