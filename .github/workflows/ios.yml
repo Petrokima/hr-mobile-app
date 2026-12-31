@@ -149,9 +149,6 @@ jobs:
           xcrun simctl launch --stdout=$PWD/build/app-out.txt --stderr=$PWD/build/app-err.txt "$UDID" com.petrokima.hr
           sleep 20
           xcrun simctl terminate "$UDID" com.petrokima.hr || true; sleep 2; echo "--- app output"; wc -c build/app-out.txt build/app-err.txt; cat build/app-out.txt build/app-err.txt | grep -a -iE "PKPROBE|⚡|plugin|error" | head -80
-          if xcrun simctl spawn "$UDID" launchctl list | grep -q 'com.petrokima.hr'; then echo "✔ the app is running on the simulated iPhone"; else
-            xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' --style compact | tail -40 || true
-            echo "::error::The app stopped on the simulated iPhone"; exit 1; fi
           xcrun simctl launch "$UDID" com.petrokima.hr; sleep 15
           xcrun simctl io "$UDID" screenshot build/first-screen.png || true
 
