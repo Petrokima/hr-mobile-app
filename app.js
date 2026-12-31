@@ -526,7 +526,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // iPhone (iOS 26 WebKit bug — a bar fixed to the bottom can float mid-screen after the keyboard closes): the main screen scrolls
 // inside <main> and the tab bar is part of the page (CSS html.ios-shell in index.html). Same test as the sign-in's isIOS.
 try { if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios-shell'); } catch (e) { /* nothing */ }
-const PKM_BUILD = 'pk-mobile-v150';
+const PKM_BUILD = 'pk-mobile-v151';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
