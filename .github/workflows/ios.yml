@@ -104,9 +104,9 @@ jobs:
           grep -q "const APP_BUILD = ${{ github.run_number }};" ios/App/App/public/app.js || { echo "::error::The build number was not written into the app"; exit 1; }
           echo "✔ no Always location, no background location, iOS 16, LocationGuard inside, no Android download address, build ${{ github.run_number }}"
 
-      # ── test build: simulator, no signing ──
+      # ── test build: simulator, no signing — runs on EVERY build (also before a TestFlight build: 31 Dec 2026 build 61 went to Apple
+      #    without our own plugins, because the app never started MainViewController; the check below now proves they are reachable) ──
       - name: Build for the iPhone simulator (no signing)
-        if: steps.kind.outputs.signed != '1'
         run: |
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
@@ -114,7 +114,6 @@ jobs:
             MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO build | tail -40
 
       - name: Check the built app
-        if: steps.kind.outputs.signed != '1'
         run: |
           APP=$(ls -d build/dd/Build/Products/Release-iphonesimulator/App.app)
           test -f "$APP/PrivacyInfo.xcprivacy" || { echo "::error::The privacy file is missing from the app"; exit 1; }
@@ -127,7 +126,6 @@ jobs:
           [ "$B" = "${{ github.run_number }}" ] || { echo "::error::Build number $B is not ${{ github.run_number }}"; exit 1; }
 
       - name: Start it on a simulated iPhone (it must still be running after 20 seconds)
-        if: steps.kind.outputs.signed != '1'
         run: |
           UDID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')).devices; const l=Object.entries(d).filter(([r])=>/iOS-(1[6-9]|2[0-9])/.test(r)).flatMap(([,v])=>v).filter(x=>/iPhone/.test(x.name)); console.log((l.pop()||{}).udid||'')")
           if [ -z "$UDID" ]; then echo "::warning::No simulated iPhone found on this computer — start test skipped"; exit 0; fi
@@ -139,9 +137,32 @@ jobs:
             xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' --style compact | tail -40 || true
             echo "::error::The app stopped on the simulated iPhone"; exit 1; fi
           xcrun simctl io "$UDID" screenshot build/first-screen.png || true
+          xcrun simctl terminate "$UDID" com.petrokima.hr || true
+
+      - name: Our own iPhone plugins are reachable from the page (LocationGuard, SecureStore, PayKey)
+        run: |
+          # a COPY of the simulator app gets a small probe page + Capacitor's log on; the app that goes to Apple is built separately and never has it
+          UDID=$(xcrun simctl list devices booted -j | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')).devices; console.log((Object.values(d).flat()[0]||{}).udid||'')")
+          if [ -z "$UDID" ]; then echo "::warning::No simulated iPhone running — plugin check skipped"; exit 0; fi
+          rm -rf build/probe && mkdir -p build/probe && cp -R build/dd/Build/Products/Release-iphonesimulator/App.app build/probe/
+          P=build/probe/App.app/public
+          echo "setTimeout(function(){var c=window.Capacitor||{};console.log('PKPROBE '+JSON.stringify((c.PluginHeaders||[]).map(function(h){return h.name})));},4000);" > $P/probe.js
+          sed -i '' 's#</head>#<script src="probe.js"></script></head>#' $P/index.html
+          grep -q 'probe.js' $P/index.html || { echo "::error::could not add the probe to the page"; exit 1; }
+          node -e "const f='build/probe/App.app/capacitor.config.json';const c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.loggingBehavior='production';require('fs').writeFileSync(f,JSON.stringify(c))"
+          xcrun simctl uninstall "$UDID" com.petrokima.hr || true
+          xcrun simctl install "$UDID" build/probe/App.app
+          SIMCTL_CHILD_NSUnbufferedIO=YES xcrun simctl launch --stdout=$PWD/build/probe/out.txt --stderr=$PWD/build/probe/err.txt "$UDID" com.petrokima.hr
+          for i in $(seq 1 30); do grep -aq PKPROBE build/probe/out.txt 2>/dev/null && break; sleep 2; done
+          xcrun simctl terminate "$UDID" com.petrokima.hr || true
+          L=$(grep -a PKPROBE build/probe/out.txt | tail -1); echo "$L"
+          [ -n "$L" ] || { head -c 3000 build/probe/out.txt; echo "::error::The probe page did not answer"; exit 1; }
+          for n in LocationGuard SecureStore PayKey; do
+            echo "$L" | grep -q "\"$n\"" || { echo "::error::The plugin $n is NOT reachable from the page — the app would say UNIMPLEMENTED"; exit 1; }
+          done
+          echo "✔ LocationGuard, SecureStore and PayKey are reachable from the page"
 
       - name: Keep the first screen picture
-        if: steps.kind.outputs.signed != '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2 (7 Oct 2026, Node 24) — pinned
         with:
           name: iphone-simulator-${{ github.run_number }}
