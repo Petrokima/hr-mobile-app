@@ -105,6 +105,19 @@ jobs:
           echo "✔ no Always location, no background location, iOS 16, LocationGuard inside, no Android download address, build ${{ github.run_number }}"
 
       # ── test build: simulator, no signing ──
+      - name: PROBE — list the native plugins the page sees
+        run: |
+          P=ios/App/App/public
+          cat > $P/probe.js <<'JS'
+          setTimeout(function(){ try { var c=window.Capacitor||{}; console.log('PKPROBE '+JSON.stringify({native:c.isNativePlatform&&c.isNativePlatform(), platform:c.getPlatform&&c.getPlatform(), headers:(c.PluginHeaders||[]).map(function(h){return h.name}), plugins:Object.keys(c.Plugins||{})})); } catch(e){ console.log('PKPROBE error '+e); } }, 4000);
+          JS
+          sed -i '' 's#</head>#<script src="probe.js"></script></head>#' $P/index.html
+          grep -c probe.js $P/index.html
+          node -e "const f='ios/App/App/capacitor.config.json';const c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.loggingBehavior='production';require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+          cat ios/App/App/capacitor.config.json
+          grep -n "customClass" ios/App/App/Base.lproj/Main.storyboard
+          grep -n "registerPluginInstance" ios/App/App/AppDelegate.swift
+
       - name: Build for the iPhone simulator (no signing)
         if: steps.kind.outputs.signed != '1'
         run: |
@@ -133,8 +146,9 @@ jobs:
           if [ -z "$UDID" ]; then echo "::warning::No simulated iPhone found on this computer — start test skipped"; exit 0; fi
           xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/dd/Build/Products/Release-iphonesimulator/App.app
-          xcrun simctl launch "$UDID" com.petrokima.hr
+          xcrun simctl launch --stdout=$PWD/build/app-out.txt --stderr=$PWD/build/app-err.txt "$UDID" com.petrokima.hr
           sleep 20
+          echo "--- app output"; cat build/app-out.txt build/app-err.txt | grep -a -iE "PKPROBE|⚡|plugin|error" | head -80
           if xcrun simctl spawn "$UDID" launchctl list | grep -q 'com.petrokima.hr'; then echo "✔ the app is running on the simulated iPhone"; else
             xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' --style compact | tail -40 || true
             echo "::error::The app stopped on the simulated iPhone"; exit 1; fi
