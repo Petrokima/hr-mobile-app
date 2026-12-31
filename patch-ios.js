@@ -399,4 +399,16 @@ if (!sb.includes('customClass="MainViewController"')) {
   must(sb.includes('customClass="MainViewController" customModule="App" customModuleProvider="target"'), 'could not point Main.storyboard to MainViewController');
   fs.writeFileSync(sbPath, sb);
 }
-console.log('✔ iPhone project patched — location message, app name, export compliance, privacy manifest, push notifications, LocationGuard, SecureStore, PayKey (Face ID payslips), iOS 16');
+// Capacitor 8's project starts the app from SceneDelegate.swift, which makes CAPBridgeViewController() itself and never reads
+// Main.storyboard's view controller — so MainViewController (and with it LocationGuard, SecureStore and PayKey) was never used
+// (found 31 Dec 2026: build 61 said "UNIMPLEMENTED" for Face ID). The scene must start MainViewController too.
+const scPath = path.join(appDir, 'SceneDelegate.swift');
+if (fs.existsSync(scPath)) {
+  let sc = fs.readFileSync(scPath, 'utf8');
+  if (sc.includes('CAPBridgeViewController()')) {
+    sc = sc.split('CAPBridgeViewController()').join('MainViewController()');
+    fs.writeFileSync(scPath, sc);
+  }
+  must(!sc.includes('CAPBridgeViewController()') && /rootViewController = MainViewController\(\)/.test(sc), 'could not make SceneDelegate.swift start MainViewController');
+}
+console.log('✔ iPhone project patched — location message, app name, export compliance, privacy manifest, push notifications, LocationGuard, SecureStore, PayKey (Face ID payslips), started by the scene, iOS 16');
